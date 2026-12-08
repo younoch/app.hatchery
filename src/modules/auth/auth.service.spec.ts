@@ -80,7 +80,7 @@ describe('AuthService', () => {
     await expect(service.refresh('old-refresh-token')).rejects.toBeInstanceOf(
       AppException,
     );
-    expect(refreshTokenRepository.revokeIfActive).toHaveBeenCalledTimes(2);
+    expect(refreshTokenRepository.revokeIfActive).toHaveBeenCalledTimes(1);
     expect(refreshTokenRepository.revokeFamily).toHaveBeenCalledWith(
       'family-id',
       expect.anything(),
