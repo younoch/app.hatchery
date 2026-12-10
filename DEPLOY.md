@@ -161,7 +161,7 @@ module.exports = {
 };
 ```
 
-(A project without a framework router can use `vercel.json` with the same `source` and `destination` under `"rewrites"`.) Vercel sends the visitor's public address to the API in `x-forwarded-for` and `x-real-ip`.
+(A Vue or other single-page project uses `vercel.json` with the same `source` and `destination` under `"rewrites"`, placed **before** the single-page fallback rule, which must exclude `/api/`.) Through a rewrite Vercel puts the visitor's address first in `x-forwarded-for`, but it keeps a value the visitor sent, so that first entry can be forged.
 
 Check it through the Vercel address:
 
@@ -175,17 +175,19 @@ rm -f $JAR
 
 Expect `["access_token"]` twice. The second call proves the browser-style cookie (its path `/api/auth/refresh`) comes back through the rewrite.
 
-## 7. Finding `TRUST_PROXY`
+## 7. Setting `TRUST_PROXY`
 
-`TRUST_PROXY` is the number of proxies between the internet and the app. Too low: every user shares one rate-limit bucket (the proxy's address). Too high: a client can fake its address. Measure it; do not guess.
+`TRUST_PROXY` is the number of proxies the app trusts, counted from the app outwards. Too low: every user shares one rate-limit bucket (the proxy's address). Too high: a client can fake its address.
 
-1. Keep `TRUST_PROXY=0`. Find your real public address: `curl -s https://ifconfig.me`.
-2. Call the API through Vercel once: `curl -s -o /dev/null -X POST $WEB/api/auth/refresh`.
-3. In the Render logs, find that request. Every line has `ip` and `forwardedFor`.
-4. Build the list: the addresses in `forwardedFor`, left to right, followed by the connection's own address (one more entry on the right). `TRUST_PROXY` is the number of entries to the **right** of your real address in that list. If `forwardedFor` is just your address, the value is `1`. If it is `your-address, 10.1.2.3`, the value is `2`.
-5. Set it in Render (it restarts the service), repeat step 2 and check that `ip` in the new log line equals your real public address.
+Through the Vercel rewrite a request reaches the app through four hops: Vercel, Cloudflare, Render's own proxy, and the connection itself. Measured on this deployment, `forwardedFor` reads `visitor, vercel, cloudflare, render`. Vercel keeps an `X-Forwarded-For` the visitor sent and puts it first, in place of the real address, so the first entry cannot be trusted.
 
-Counting from the right keeps a forged left-hand entry out of the result.
+Use **`TRUST_PROXY=3`**. The app then reports the Vercel address as `ip` and ignores everything to its left.
+
+1. Set `TRUST_PROXY=3` in Render (it restarts the service).
+2. Call the API through Vercel with a forged header: `curl -s -o /dev/null -X POST $WEB/api/auth/refresh -H "X-Forwarded-For: 1.2.3.4"`.
+3. In the Render logs, find that request. `forwardedFor` starts with `1.2.3.4`; `ip` must be an address of Vercel (not `1.2.3.4`).
+
+Consequence: `ip` is a Vercel address, not the visitor. IP-based limits (the login limit per address) are shared by everyone who comes through Vercel; limits per user are unaffected. Getting the real visitor address safely needs a header the visitor cannot forge; see the parking lot.
 
 ## 8. First-deploy checklist
 
@@ -193,7 +195,7 @@ Run once, before real data; tick each line.
 
 * [ ] `GET /health` is 200, `/api` and `/queues` are 404.
 * [ ] Super admin login works through the Vercel address; the cookie has `Path=/api/auth/refresh`, `HttpOnly`, `Secure`, `SameSite=Lax`; refresh works.
-* [ ] `ip` in the log equals the caller's real address (`TRUST_PROXY` measured).
+* [ ] `TRUST_PROXY=3`; with a forged `X-Forwarded-For: 1.2.3.4` the `ip` in the log is a Vercel address, not `1.2.3.4`.
 * [ ] The super admin changes the password in the app (`PATCH /users/me/password`), and the new one is in the password manager.
 * [ ] The smoke test below passes.
 * [ ] The Neon compute-hours gauge is noted (day 0).
