@@ -147,7 +147,7 @@ Dormant while `EMAIL_ENABLED=false`. onDelete Cascade.
 | field | type | required | default | notes |
 |---|---|---|---|---|
 | organizationId | String | yes | - | FK to Organization, `Cascade` |
-| resource | SyncResource | yes | - | `organization`, `tanks`, `organizationRoles` or `readings` |
+| resource | SyncResource | yes | - | `organization`, `tanks`, `organizationRoles`, `readings` or `users` |
 | changedAt | DateTime | yes | - | Database clock, set inside the transaction of the write; strictly increasing per row (`GREATEST(clock, previous + 1 ms)`) |
 
 Primary key: `[organizationId, resource]`. One row per organization and resource, created by the first write; no row means "never written" and `GET /sync/state` answers `null`. Written only by `SyncMarkerRepository.touch`, called inside the write methods of `TankRepository`, `OrganizationRoleRepository`, `OrganizationRepository` and (T27) `ReadingRepository` (`correct`, `softDelete`; new readings do not move the `readings` marker).
@@ -156,7 +156,7 @@ Primary key: `[organizationId, resource]`. One row per organization and resource
 PENDING, SENT, VERIFIED, EXPIRED.
 
 ### SyncResource (enum)
-organization, tanks, organizationRoles, readings.
+organization, tanks, organizationRoles, readings, users.
 
 ### ReadingRevisionKind (enum)
 correction, delete.
@@ -207,6 +207,7 @@ Global roles `admin`, `manager`, `staff` with the default templates from `AGENTS
 | 20261114174727_add_sync_markers | SyncResource and SyncMarker (T24) |
 | 20261117073441_add_reading_tank_index | Reading index `[tankId, recordedAt, id]` (T26) |
 | 20261117203430_add_reading_corrections | Reading `updatedAt` (backfilled from `syncedAt`), `updatedById`, `deletedAt`, `deletedById`; table `ReadingRevision`; `SyncResource.readings` (T27) |
+| <timestamp>_add_users_sync_marker | `SyncResource.users` (T29) |
 
 Add a row here after each migration is run (the folder name carries a timestamp).
 
