@@ -8046,13 +8046,21 @@
             "nullable": true,
             "example": "2026-11-13T10:00:00.000Z",
             "description": "Change marker of corrections: moves when an existing reading of the organization is corrected or deleted, not when a new one is synced; null when never changed"
+          },
+          "users": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "example": "2026-11-13T10:00:00.000Z",
+            "description": "Change marker of the user list: moves when a user of the organization is created, updated (role, active flag, name), has the password reset or changed, is deleted, or when the admin is transferred; null when never written"
           }
         },
         "required": [
           "organization",
           "tanks",
           "organizationRoles",
-          "readings"
+          "readings",
+          "users"
         ]
       }
     }

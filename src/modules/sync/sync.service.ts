@@ -28,6 +28,7 @@ export class SyncService {
       tanks: at('tanks'),
       organizationRoles: at('organizationRoles'),
       readings: at('readings'),
+      users: at('users'),
     };
   }
 }

@@ -175,6 +175,7 @@ enum SyncResource {
   tanks
   organizationRoles
   readings
+  users
 }
 
 model SyncMarker {

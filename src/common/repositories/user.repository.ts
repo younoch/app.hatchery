@@ -1,10 +1,15 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '@/common/prisma/prisma.service';
+import { runInTransaction } from '@/common/prisma/run-in-transaction';
+import { SyncMarkerRepository } from '@/common/repositories/sync-marker.repository';
 import { Prisma } from '@prisma/client';
 
 @Injectable()
 export class UserRepository {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly syncMarkers: SyncMarkerRepository,
+  ) {}
 
   // Safe default: password কখনো রিটার্ন করবে না
   findByEmail(email: string) {
@@ -76,18 +81,21 @@ export class UserRepository {
     },
     tx?: Prisma.TransactionClient,
   ) {
-    const client = tx ?? this.prisma;
-    return client.user.create({
-      data: {
-        email: data.email,
-        username: data.username,
-        name: data.name,
-        password: data.hashedPassword,
-        organizationId: data.organizationId,
-        roleId: data.roleId,
-        mustChangePassword: data.mustChangePassword,
-      },
-      omit: { password: true },
+    return runInTransaction(this.prisma, tx, async (client) => {
+      const user = await client.user.create({
+        data: {
+          email: data.email,
+          username: data.username,
+          name: data.name,
+          password: data.hashedPassword,
+          organizationId: data.organizationId,
+          roleId: data.roleId,
+          mustChangePassword: data.mustChangePassword,
+        },
+        omit: { password: true },
+      });
+      await this.syncMarkers.touch(data.organizationId, 'users', client);
+      return user;
     });
   }
 
@@ -137,19 +145,29 @@ export class UserRepository {
     hashedPassword: string,
     tx?: Prisma.TransactionClient,
   ) {
-    const client = tx ?? this.prisma;
-    return client.user.update({
-      where: { id: userId },
-      data: { password: hashedPassword, mustChangePassword: false },
-      omit: { password: true },
+    return runInTransaction(this.prisma, tx, async (client) => {
+      const user = await client.user.update({
+        where: { id: userId },
+        data: { password: hashedPassword, mustChangePassword: false },
+        omit: { password: true },
+      });
+      if (user.organizationId) {
+        await this.syncMarkers.touch(user.organizationId, 'users', client);
+      }
+      return user;
     });
   }
   updateRole(userId: string, roleId: string, tx?: Prisma.TransactionClient) {
-    const client = tx ?? this.prisma;
-    return client.user.update({
-      where: { id: userId },
-      data: { roleId },
-      omit: { password: true },
+    return runInTransaction(this.prisma, tx, async (client) => {
+      const user = await client.user.update({
+        where: { id: userId },
+        data: { roleId },
+        omit: { password: true },
+      });
+      if (user.organizationId) {
+        await this.syncMarkers.touch(user.organizationId, 'users', client);
+      }
+      return user;
     });
   }
 
@@ -158,12 +176,17 @@ export class UserRepository {
     data: { roleId?: string; isActive?: boolean; name?: string },
     tx?: Prisma.TransactionClient,
   ) {
-    const client = tx ?? this.prisma;
-    return client.user.update({
-      where: { id: userId },
-      data,
-      omit: { password: true },
-      include: { role: { select: { id: true, name: true } } },
+    return runInTransaction(this.prisma, tx, async (client) => {
+      const user = await client.user.update({
+        where: { id: userId },
+        data,
+        omit: { password: true },
+        include: { role: { select: { id: true, name: true } } },
+      });
+      if (user.organizationId) {
+        await this.syncMarkers.touch(user.organizationId, 'users', client);
+      }
+      return user;
     });
   }
 
@@ -172,11 +195,16 @@ export class UserRepository {
     hashedPassword: string,
     tx?: Prisma.TransactionClient,
   ) {
-    const client = tx ?? this.prisma;
-    return client.user.update({
-      where: { id: userId },
-      data: { password: hashedPassword, mustChangePassword: true },
-      omit: { password: true },
+    return runInTransaction(this.prisma, tx, async (client) => {
+      const user = await client.user.update({
+        where: { id: userId },
+        data: { password: hashedPassword, mustChangePassword: true },
+        omit: { password: true },
+      });
+      if (user.organizationId) {
+        await this.syncMarkers.touch(user.organizationId, 'users', client);
+      }
+      return user;
     });
   }
 
