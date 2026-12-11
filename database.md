@@ -207,7 +207,7 @@ Global roles `admin`, `manager`, `staff` with the default templates from `AGENTS
 | 20261114174727_add_sync_markers | SyncResource and SyncMarker (T24) |
 | 20261117073441_add_reading_tank_index | Reading index `[tankId, recordedAt, id]` (T26) |
 | 20261117203430_add_reading_corrections | Reading `updatedAt` (backfilled from `syncedAt`), `updatedById`, `deletedAt`, `deletedById`; table `ReadingRevision`; `SyncResource.readings` (T27) |
-| <timestamp>_add_users_sync_marker | `SyncResource.users` (T29) |
+| 20261211132147_add_users_sync_marker | `SyncResource.users` (T29) |
 
 Add a row here after each migration is run (the folder name carries a timestamp).
 
